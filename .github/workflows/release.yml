@@ -1,0 +1,181 @@
+name: Build & Publish Release
+
+on:
+  push:
+    branches:
+      - release
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0). Leave empty for release-YYYYMMDD-<sha>."
+        required: false
+        default: ""
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (Win64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Lazarus
+        uses: gcarreno/setup-lazarus@v3
+        with:
+          lazarus-version: "stable"
+
+      - name: Build Win64 Release binary
+        shell: pwsh
+        run: |
+          $lazbuild = (Get-Command lazbuild).Source
+          $lazDir = Split-Path -Parent $lazbuild
+          $lpiPath = "src\SampleBrowser.lpi"
+          $tmpLpi = $null
+
+          # Lazarus 2.2+ / 3.x / 4.x bundles laz.virtualtreeview_package
+          $lazVtLpk = Get-ChildItem -Path $lazDir -Filter "laz.virtualtreeview_package.lpk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          $oldVtLpk = Get-ChildItem -Path $lazDir -Filter "virtualtreeview_package.lpk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+
+          if ($lazVtLpk -and -not $oldVtLpk) {
+            Write-Host "Detected laz.virtualtreeview_package at $($lazVtLpk.FullName)"
+            & lazbuild --add-package-link "$($lazVtLpk.FullName)"
+            $tmpLpi = "src\.SampleBrowser.win64.lpi"
+            $content = Get-Content -Raw -Path $lpiPath
+            $content = $content -replace 'virtualtreeview_package', 'laz.virtualtreeview_package'
+            $content = $content -replace '</CodeGeneration>', '</CodeGeneration><Other><CustomOptions Value="-dUSE_LAZ_VT"/></Other>'
+            Set-Content -Path $tmpLpi -Value $content -Encoding UTF8
+            $lpiPath = $tmpLpi
+          }
+
+          try {
+            & lazbuild -B --bm=Win64 $lpiPath
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            if ($tmpLpi -and (Test-Path $tmpLpi)) {
+              Remove-Item -Force $tmpLpi
+            }
+          }
+
+          if (-not (Test-Path "bin\x86_64-win64\SampleBrowser.exe")) {
+            Write-Error "Build did not produce bin\x86_64-win64\SampleBrowser.exe"
+            exit 1
+          }
+
+      - name: Run unit tests (Win64)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "tests\bin" | Out-Null
+          & fpc -MObjFPC -Sh -O2 -Fusrc\core -Fusrc\db -Fusrc\audio -FEtests\bin -FUtests\bin tests\TestCoreAndSqlite.lpr
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & tests\bin\TestCoreAndSqlite.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Windows release archive
+        shell: pwsh
+        run: |
+          $stage = "dist\SimpleSampleBrowser-win64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "bin\x86_64-win64\SampleBrowser.exe" "$stage\"
+          if (Test-Path "README.md") { Copy-Item "README.md" "$stage\" }
+          if (Test-Path "LICENSE")   { Copy-Item "LICENSE"   "$stage\" }
+          if (Test-Path "docs")      { Copy-Item -Recurse "docs" "$stage\docs" }
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\SimpleSampleBrowser-win64.zip" -Force
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: dist/SimpleSampleBrowser-win64.zip
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lazarus, FPC, and GTK2/SQLite/PulseAudio dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            lazarus \
+            fpc \
+            libgtk2.0-dev \
+            libsqlite3-0 \
+            libpulse0
+
+      - name: Build Linux64 Release binary & run unit tests
+        run: |
+          chmod +x build.sh
+          ./build.sh --clean --test
+
+      - name: Package Linux release archive
+        run: |
+          mkdir -p dist/SimpleSampleBrowser-linux-x86_64
+          cp bin/x86_64-linux/SampleBrowser dist/SimpleSampleBrowser-linux-x86_64/
+          chmod +x dist/SimpleSampleBrowser-linux-x86_64/SampleBrowser
+          [ -f README.md ] && cp README.md dist/SimpleSampleBrowser-linux-x86_64/
+          [ -f LICENSE ]   && cp LICENSE   dist/SimpleSampleBrowser-linux-x86_64/
+          [ -d docs ]      && cp -r docs   dist/SimpleSampleBrowser-linux-x86_64/
+          tar -czf dist/SimpleSampleBrowser-linux-x86_64.tar.gz -C dist SimpleSampleBrowser-linux-x86_64
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-dist
+          path: dist/SimpleSampleBrowser-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          sha256sum SimpleSampleBrowser-win64.zip SimpleSampleBrowser-linux-x86_64.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          INPUT_TAG="${{ inputs.tag }}"
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            DATE_STR="$(date -u +%Y%m%d)"
+            SHORT_SHA="${GITHUB_SHA::7}"
+            TAG="release-${DATE_STR}-${SHORT_SHA}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Simple Sample Browser ${{ steps.meta.outputs.tag }}"
+          prerelease: ${{ inputs.prerelease || false }}
+          generate_release_notes: true
+          files: |
+            release-assets/SimpleSampleBrowser-win64.zip
+            release-assets/SimpleSampleBrowser-linux-x86_64.tar.gz
+            release-assets/SHA256SUMS.txt
