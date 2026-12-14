@@ -13,6 +13,9 @@ uses
   uSettingsDialog, uCatalogRulesDialog, uSplashForm;
 
 type
+  {$IFDEF USE_LAZ_VT}
+  TVirtualStringTree = TLazVirtualStringTree;
+  {$ENDIF}
   TNodeKind = (nkFolder, nkSample);
   TOfflineState = (osUnknown, osOnline, osOffline);
 
