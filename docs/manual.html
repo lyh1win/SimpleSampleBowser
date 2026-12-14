@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Sample Browser — User Manual</title>
+  <style>
+    :root {
+      --bg: #181b20;
+      --bg-elev: #20242b;
+      --bg-card: #262b33;
+      --bg-code: #121519;
+      --border: #343b44;
+      --text: #e6ebf1;
+      --muted: #8f9aa7;
+      --accent: #6ec5f2;
+      --accent-strong: #4a96d9;
+      --accent-soft: rgba(110, 197, 242, 0.14);
+      --ok: #5cd68d;
+      --warn: #f0b860;
+      --danger: #f07178;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f5f7fa;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-code: #edf1f6;
+      --border: #ccd3dc;
+      --text: #1c2229;
+      --muted: #5a6573;
+      --accent: #1976d1;
+      --accent-strong: #135ca6;
+      --accent-soft: rgba(25, 118, 209, 0.10);
+      --ok: #1d8a4b;
+      --warn: #b36b00;
+      --danger: #c93b42;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside.sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 20px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      line-height: 1.25;
+    }
+
+    .brand .subtitle {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .theme-btn {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    nav.toc {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toc-group {
+      margin-top: 10px;
+      margin-bottom: 4px;
+      padding: 0 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--accent);
+    }
+
+    nav.toc a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.87rem;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    nav.toc a:hover,
+    nav.toc a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .sidebar-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    /* Main Content */
+    main.content {
+      flex: 1;
+      max-width: 960px;
+      padding: 36px 46px 72px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 26px 28px;
+      margin-bottom: 34px;
+    }
+
+    .hero .kicker {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .hero h2 {
+      margin: 0 0 8px;
+      font-size: 1.85rem;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .quick-jump {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .quick-jump a {
+      display: inline-block;
+      text-decoration: none;
+      background: var(--bg-elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .quick-jump a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    section.part {
+      margin-bottom: 48px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    section.part:last-of-type {
+      border-bottom: none;
+    }
+
+    .part-badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    h2.part-title {
+      margin: 0 0 12px;
+      font-size: 1.55rem;
+      line-height: 1.25;
+    }
+
+    h3 {
+      margin: 26px 0 10px;
+      font-size: 1.12rem;
+      color: var(--text);
+    }
+
+    p { margin: 0 0 12px; }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    code {
+      font-family: Consolas, "Cascadia Code", "Courier New", monospace;
+      font-size: 0.86em;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    .ui-pill {
+      display: inline-block;
+      font-size: 0.82em;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 7px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .ui-pill.accent {
+      background: var(--accent-soft);
+      border-color: var(--accent-strong);
+      color: var(--accent);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+      margin: 16px 0 20px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .card h4 {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+      color: var(--accent);
+    }
+
+    .card p:last-child,
+    .card ul:last-child {
+      margin-bottom: 0;
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 8px 8px 0;
+      padding: 12px 16px;
+      margin: 16px 0;
+      font-size: 0.93rem;
+    }
+
+    .callout.tip { border-left-color: var(--ok); }
+    .callout.warn { border-left-color: var(--warn); }
+
+    .callout strong {
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 20px;
+      font-size: 0.91rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-elev);
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Visual UI Wireframe Diagram */
+    .ui-map {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin: 16px 0 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .ui-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .ui-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .ui-box.header { border-color: var(--accent-strong); }
+    .ui-box.tree { flex: 1; min-height: 118px; }
+    .ui-box.inspector { width: 220px; }
+    .ui-box.deck { border-color: var(--ok); }
+
+    .ui-box .box-label {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .ui-box .box-items {
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    @media (max-width: 860px) {
+      body { flex-direction: column; }
+      aside.sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      main.content { padding: 24px 18px 48px; }
+      .ui-row { flex-direction: column; }
+      .ui-box.inspector { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div>
+        <h1>Simple Sample Browser</h1>
+        <span class="subtitle">User Manual</span>
+      </div>
+      <button id="themeToggle" class="theme-btn" type="button">Light</button>
+    </div>
+
+    <nav class="toc" aria-label="Manual sections">
+      <div class="toc-group">1. Adding Samples</div>
+      <a href="#add-samples">How to Add Samples</a>
+      <a href="#import-behavior">What Happens on Import</a>
+      <a href="#resync-library">Resyncing &amp; Managing Folders</a>
+
+      <div class="toc-group">2. How the UI Works</div>
+      <a href="#ui-overview">Interface Overview</a>
+      <a href="#header-search">Header &amp; Global Search</a>
+      <a href="#filter-bar">Filter Bar &amp; Search Modes</a>
+      <a href="#sub-toolbar">Sub-Toolbar &amp; Batch Tagging</a>
+      <a href="#sample-browser">Browser Tree &amp; Sorting</a>
+      <a href="#right-inspector">Right Inspector Panel</a>
+      <a href="#preview-deck">Preview Deck &amp; Waveform</a>
+
+      <div class="toc-group">3. Settings</div>
+      <a href="#settings-overview">Settings Dialog</a>
+      <a href="#database-maintenance">Compacting &amp; Clearing DB</a>
+      <a href="#catalog-rules">Catalog Rules</a>
+      <a href="#files-and-plugins">Files &amp; Optional Plugins</a>
+    </nav>
+
+    <div class="sidebar-footer">
+      Also see the <a href="index.html">Technical Reference &amp; Feature Overview</a>.
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="hero">
+      <span class="kicker">User Manual</span>
+      <h2>Getting Started with Simple Sample Browser</h2>
+      <p>
+        Simple Sample Browser is a fast, self-contained desktop audio sample organizer powered by an embedded SQLite library.
+        This manual walks you through <strong>adding your samples</strong>, <strong>navigating the interface</strong>, and <strong>configuring settings</strong>.
+      </p>
+      <div class="quick-jump">
+        <a href="#add-samples">1. Add Samples</a>
+        <a href="#ui-overview">2. How the UI Works</a>
+        <a href="#settings-overview">3. Settings</a>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         PART 1: ADDING SAMPLES
+    ====================================================================== -->
+    <section id="add-samples" class="part">
+      <span class="part-badge">Part 1</span>
+      <h2 class="part-title">How to Add Samples</h2>
+      <p>
+        Simple Sample Browser never copies or moves your audio files — it indexes them in place inside your local SQLite database (<code>library.db</code>) so you can search, tag, and preview them instantly.
+      </p>
+
+      <div class="steps">
+        <div class="card">
+          <h4>Option A: Drag &amp; Drop (Fastest)</h4>
+          <p>
+            Drag one or more <strong>folders</strong> (entire sample packs or root directories) or individual <strong>audio files</strong> from File Explorer / your file manager and drop them anywhere onto the Simple Sample Browser window.
+          </p>
+        </div>
+        <div class="card">
+          <h4>Option B: + Add Samples... Button</h4>
+          <p>
+            Click <span class="ui-pill accent">+ Add Samples...</span> on the right side of the sub-toolbar, then choose:
+          </p>
+          <ul>
+            <li><strong>Add Folder (Recursive)...</strong> to scan a folder and all subfolders.</li>
+            <li><strong>Add Audio Files...</strong> to pick individual audio files.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p>
+        <strong>Supported Audio Formats:</strong>
+        <code>.wav</code> (built-in playback on Windows and Linux), plus <code>.mp3</code>, <code>.flac</code>, <code>.ogg</code>, and <code>.aiff</code> (metadata indexed automatically; full playback enabled when optional <code>bass.dll</code> / <code>libbass.so</code> is installed).
+      </p>
+
+      <h3 id="import-behavior">What Happens During Import</h3>
+      <ul>
+        <li><strong>Non-blocking background scanning:</strong> Imports run on a background worker thread so you can keep browsing, searching, and previewing audio while large packs are indexed.</li>
+        <li><strong>Live folder-by-folder updates:</strong> You do not have to wait for an entire multi-folder import to finish — as soon as each folder is scanned, it is committed to the database and appears in the browser immediately.</li>
+        <li><strong>Progress display:</strong> Watch live progress in the <strong>bottom status bar</strong> and the <strong>window title bar</strong> (for example, <code>Simple Sample Browser [Importing 42%]</code>).</li>
+        <li><strong>Automatic metadata extraction:</strong> Each file's path and filename are parsed to detect <em>Genre</em>, <em>Instrument</em>, <em>Musical Key</em>, <em>BPM</em>, and <em>Loop vs. One-Shot</em> type.</li>
+        <li><strong>Automatic Catalog assignment:</strong> By default, the top-level dropped folder name becomes a Catalog, and any matching <a href="#catalog-rules">Catalog Rules</a> are applied automatically.</li>
+        <li><strong>Pack cover art (<code>cover.png</code>):</strong> If a folder (or parent pack folder) contains a <code>cover.png</code> image, it is automatically linked and displayed in both the bottom-left preview deck and the right-hand Inspector.</li>
+        <li><strong>Search &amp; similarity indexing:</strong> Each sample gets a checksum hash (for duplicate detection), compressed waveform peaks, and quantized acoustic + text vectors for semantic and similarity search.</li>
+      </ul>
+
+      <div class="callout tip">
+        <strong>Tip: Organize packs with cover.png</strong>
+        Place a <code>cover.png</code> inside any sample pack's root folder (or subfolder) before importing or resyncing. Every sample inside that folder tree will automatically display the artwork when selected.
+      </div>
+
+      <h3 id="resync-library">Keeping Your Library Up to Date</h3>
+      <p>When you add new audio files to an existing folder on disk, or delete/rename files outside the app:</p>
+      <ul>
+        <li><strong>Resync a single folder:</strong> Right-click any folder row in the browser and choose <span class="ui-pill">Resync Folder</span>.</li>
+        <li><strong>Resync everything:</strong> Click <span class="ui-pill">Resync All</span> in the top-right header bar to scan all indexed root folders for new, changed, or deleted files.</li>
+        <li><strong>Offline / missing files:</strong> If a file was deleted or moved on disk, its row is automatically <strong>dimmed</strong> in the browser so you can spot broken references right away.</li>
+        <li><strong>Remove without deleting:</strong> Right-click any folder or sample and choose <span class="ui-pill">Remove from library</span> to remove it from the database only (your files on disk are never touched).</li>
+      </ul>
+    </section>
+
+    <!-- =====================================================================
+         PART 2: HOW THE UI WORKS
+    ====================================================================== -->
+    <section id="ui-overview" class="part">
+      <span class="part-badge">Part 2</span>
+      <h2 class="part-title">How the UI Works</h2>
+      <p>
+        When you launch Simple Sample Browser, a brief <strong>startup splash screen</strong> appears while your SQLite database loads, then closes automatically once the library is ready. The main window is divided into six areas:
+      </p>
+
+      <div class="ui-map" aria-label="Application Layout Diagram">
+        <div class="ui-box header">
+          <span class="box-label">1. Top Header Bar</span>
+          <div class="box-items">
+            <strong>Simple Sample Browser</strong> &nbsp;|&nbsp; Global Search Box (<code>x</code> clear) &nbsp;|&nbsp; Sample Count &nbsp;|&nbsp; <code>Resync All</code> &nbsp;<code>Catalog Rules</code> &nbsp;<code>Settings</code>
+          </div>
+        </div>
+        <div class="ui-box">
+          <span class="box-label">2. Faceted Filter Bar</span>
+          <div class="box-items">
+            <code>INSTRUMENTS v</code> &nbsp;<code>GENRES v</code> &nbsp;<code>CATALOGS v</code> &nbsp;<code>LOOP / 1-SHOT v</code> &nbsp;<code>FORMATS v</code> &nbsp;<code>KEY v</code> &nbsp;<code>BPM v</code> &nbsp;<code>DUPLICATES</code> &nbsp;<code>Search Mode: Vector</code> &nbsp;<code>CLEAR</code>
+          </div>
+        </div>
+        <div class="ui-box">
+          <span class="box-label">3. Sub-Toolbar</span>
+          <div class="box-items">
+            <code>All Samples</code> &nbsp;<code>Library (Folders)</code> &nbsp;|&nbsp; <code>filter library</code> box &nbsp;|&nbsp; <code>+ Add Samples...</code> &nbsp;<code>Find Similar</code> &nbsp;<code>Tag All...</code> &nbsp;<code>Inspector</code>
+          </div>
+        </div>
+        <div class="ui-row">
+          <div class="ui-box tree">
+            <span class="box-label">4. Sample Browser (Virtual Tree / List)</span>
+            <div class="box-items">
+              Expandable <code>/ROOT/&lt;Pack&gt;/&lt;Subfolder&gt;</code> hierarchy or flat sample list.<br />
+              Sortable columns: <code>NAME</code>, <code>PATH</code>, <code>CATALOG</code>, <code>TYPE</code>, <code>GENRE</code>, <code>INSTRUMENT</code>, <code>KEY</code>, <code>BPM</code>, <code>TIME</code>, <code>TAGS</code>.<br />
+              Right-click for folder resync, File Explorer, copy path, or remove.
+            </div>
+          </div>
+          <div class="ui-box inspector">
+            <span class="box-label">5. Right Inspector</span>
+            <div class="box-items">
+              <code>cover.png</code> preview<br />
+              File specs &amp; catalogs<br />
+              Editable Genre, Instrument, Key, BPM, Type, Tags<br />
+              <code>Save Tags</code> &nbsp;<code>Find Similar</code>
+            </div>
+          </div>
+        </div>
+        <div class="ui-box deck">
+          <span class="box-label">6. Bottom Preview Deck &amp; Status Bar</span>
+          <div class="box-items">
+            Top strip: <code>BPM / KEY</code> &nbsp;<code>/2</code> <code>1x</code> <code>x2</code> &nbsp;<code>LOOP</code> &nbsp;<code>AUTO</code> &nbsp;<code>Vol</code> slider &nbsp;|&nbsp; Waveform zoom <code>-</code> <code>+</code> <code>FIT</code><br />
+            Deck body: Cover thumbnail &nbsp;|&nbsp; <code>PLAY</code> / <code>STOP</code> &nbsp;|&nbsp; Click-to-seek Interactive Waveform<br />
+            Bottom edge: Import / search / preview status message (left) &nbsp;|&nbsp; Active Sound Engine (right)
+          </div>
+        </div>
+      </div>
+
+      <h3 id="header-search">1. Top Header Bar &amp; Global Search</h3>
+      <ul>
+        <li><strong>Global Search Box:</strong> Type any words to search by path, filename, tags, instrument, genre, or musical concept. Click the <code>x</code> button inside the box to clear the query.</li>
+        <li><strong>Quick duplicate keyword:</strong> Typing <code>dup</code> (or clicking <span class="ui-pill">DUPLICATES</span>) triggers the duplicate sample finder.</li>
+        <li><strong>Sample Count:</strong> Shows how many samples match the current view or filter.</li>
+        <li><strong>Header Actions:</strong> <span class="ui-pill">Resync All</span> refreshes all folders, <span class="ui-pill">Catalog Rules</span> opens custom auto-catalog rules, and <span class="ui-pill">Settings</span> opens the preferences dialog.</li>
+        <li><strong>Window Title Status:</strong> Background work appears at the end of the window title bar — e.g. <code>[Importing 65%]</code>, <code>[Searching...]</code>, or <code>[Loading: kick_01.wav]</code> — and clears automatically when finished.</li>
+      </ul>
+
+      <h3 id="filter-bar">2. Faceted Filter Bar &amp; Search Modes</h3>
+      <p>Combine any of the dropdown filters with your search text to narrow results down quickly:</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Control</th>
+            <th>What It Does</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="ui-pill">INSTRUMENTS v</span> <span class="ui-pill">GENRES v</span> <span class="ui-pill">CATALOGS v</span></td>
+            <td>Filters by detected or user-edited instrument, genre, or catalog name.</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">LOOP / 1-SHOT v</span></td>
+            <td>Shows only <strong>Loops</strong> or only <strong>One-Shots</strong>.</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">FORMATS v</span> <span class="ui-pill">KEY v</span></td>
+            <td>Filters by file extension (e.g. <code>WAV</code>, <code>FLAC</code>) or musical key (e.g. <code>Am</code>, <code>F#</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">BPM v</span></td>
+            <td>Prompts for a minimum and maximum BPM range (for example, <code>120</code> to <code>130</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">DUPLICATES</span></td>
+            <td>Runs a background search (showing <code>Searching...</code> in the status/title bar) to list samples that share the same <strong>MD5 checksum hash</strong> or the same <strong>filename + duration</strong>.</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill accent">Search Mode: Vector</span></td>
+            <td>
+              Switches between search engines:
+              <ul>
+                <li><strong>Vector (Default):</strong> Semantic vector search — finds conceptually related samples even when exact words differ (e.g. searching <em>"punchy drum"</em> matches kicks/snares).</li>
+                <li><strong>Exact:</strong> Fast FTS5 trigram substring match on exact filename, path, and metadata text.</li>
+                <li><strong>Similar:</strong> Active when using <span class="ui-pill">Find Similar</span>; ranks samples by acoustic + metadata similarity to the chosen reference sample. The search bar shows the active similar query until cleared.</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">CLEAR</span></td>
+            <td>Resets all active filters, duplicate mode, and similarity search back to defaults.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 id="sub-toolbar">3. Sub-Toolbar &amp; Batch Tagging</h3>
+      <ul>
+        <li><strong>View Tabs:</strong> Switch between <span class="ui-pill">Library (Folders)</span> (expandable folder hierarchy) and <span class="ui-pill">All Samples</span> (flat list of every matching sample).</li>
+        <li><strong><code>filter library</code> box:</strong> Quickly filters the visible library tree/list by path or name.</li>
+        <li><strong><span class="ui-pill accent">+ Add Samples...</span>:</strong> Opens the menu to add a recursive folder or individual audio files.</li>
+        <li><strong><span class="ui-pill">Find Similar</span>:</strong> Select any sample and click this button to find acoustically and semantically similar sounds across your entire library.</li>
+        <li><strong><span class="ui-pill">Tag All...</span>:</strong> Opens a dialog to enter a tag and applies it in one step to <strong>every sample in the current search result</strong>.</li>
+        <li><strong><span class="ui-pill">Inspector</span>:</strong> Shows or hides the right-hand Inspector panel.</li>
+      </ul>
+
+      <h3 id="sample-browser">4. Sample Browser (Columns, Sorting &amp; Right-Click Menu)</h3>
+      <ul>
+        <li><strong>Columns:</strong> <code>NAME</code>, <code>PATH</code>, <code>CATALOG</code>, <code>TYPE</code>, <code>GENRE</code>, <code>INSTRUMENT</code>, <code>KEY</code>, <code>BPM</code>, <code>TIME</code>, and <code>TAGS</code>. Drag column dividers to resize, or double-click a divider to auto-fit.</li>
+        <li><strong>3-State Column Sorting:</strong> Click any column header to cycle through <strong>Ascending</strong> &rarr; <strong>Descending</strong> &rarr; <strong>Unsorted (default order)</strong>.</li>
+        <li><strong>Selecting &amp; Playing:</strong> Single-click a sample to inspect it (and auto-play if <span class="ui-pill">AUTO</span> is active). Double-click a sample to immediately start playback, or double-click a folder to expand/collapse it.</li>
+        <li><strong>Offline Dimming:</strong> Samples whose files cannot be opened or were removed from disk are rendered in muted/dimmed text.</li>
+        <li><strong>Right-Click Context Menu:</strong>
+          <ul>
+            <li><strong>Resync Folder</strong> <em>(folders only)</em> — rescans that folder for added, updated, or deleted files.</li>
+            <li><strong>Show in File Explorer</strong> — opens your OS file manager to the folder containing the selected file or folder.</li>
+            <li><strong>Copy File Path</strong> — copies the full filesystem path to the clipboard.</li>
+            <li><strong>Remove from library</strong> — removes the sample or folder from the database without deleting files on disk.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3 id="right-inspector">5. Right Inspector Panel</h3>
+      <p>
+        The collapsible right panel (drag its left edge to resize, or toggle with <span class="ui-pill">Inspector</span>) displays detailed metadata for the currently selected sample:
+      </p>
+      <ul>
+        <li>Large <code>cover.png</code> artwork preview (when available in the sample's folder hierarchy).</li>
+        <li>Filename, audio technical specs (format, sample rate, channels, duration), and assigned Catalogs.</li>
+        <li>Editable fields for <strong>Genre</strong>, <strong>Instrument</strong>, <strong>Key</strong>, <strong>BPM</strong>, <strong>Type</strong> (<code>Unknown</code> / <code>Loop</code> / <code>One-Shot</code>), and comma-separated <strong>Tags</strong>.</li>
+        <li>Click <span class="ui-pill">Save Tags</span> to persist your edits and refresh the sample's search vectors, or click <span class="ui-pill">Find Similar</span> directly from the Inspector.</li>
+      </ul>
+
+      <h3 id="preview-deck">6. Bottom Preview Deck &amp; Interactive Waveform</h3>
+      <p>
+        Audio preview loading runs on a background thread (showing <code>Loading: ...</code> in the title/status bar while decoding large files) so the UI stays responsive even when clicking rapidly through samples.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Control</th>
+            <th>Function</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="ui-pill accent">PLAY</span> / <span class="ui-pill">PAUSE</span> &amp; <span class="ui-pill">STOP</span></td>
+            <td>Starts, pauses, or stops preview playback.</td>
+          </tr>
+          <tr>
+            <td><code>BPM: -- KEY: --</code></td>
+            <td>Displays the detected BPM and musical key of the loaded sample.</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">/2</span> <span class="ui-pill">1x</span> <span class="ui-pill">x2</span></td>
+            <td>Playback speed/pitch multiplier (half speed, normal, or double speed — supported with BASS engine).</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">LOOP</span></td>
+            <td>Toggles continuous looping during preview playback.</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">AUTO</span></td>
+            <td>Toggles automatic playback whenever you click a sample row in the browser.</td>
+          </tr>
+          <tr>
+            <td><strong>Vol</strong> slider</td>
+            <td>Adjusts preview output volume from <code>0%</code> to <code>100%</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="ui-pill">-</span> <span class="ui-pill">+</span> <span class="ui-pill">FIT</span></td>
+            <td>Zooms the waveform display out, in, or resets to fit the full sample duration.</td>
+          </tr>
+          <tr>
+            <td><strong>Interactive Waveform</strong></td>
+            <td>Click anywhere along the waveform to jump/seek playback directly to that position.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =====================================================================
+         PART 3: SETTINGS
+    ====================================================================== -->
+    <section id="settings-overview" class="part">
+      <span class="part-badge">Part 3</span>
+      <h2 class="part-title">Settings &amp; Configuration</h2>
+      <p>
+        Click <span class="ui-pill">Settings</span> in the top-right header bar to open the <strong>Simple Sample Browser Settings</strong> dialog. Changes are saved to <code>SampleBrowser.ini</code> when you click <span class="ui-pill accent">Save</span>.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Setting</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Embedded SQLite Database File (.db)</strong></td>
+            <td>
+              Path to your sample library database (defaults to <code>library.db</code> next to the executable). Click <span class="ui-pill">Browse...</span> to switch to another database file or store your library on a different drive.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Theme</strong></td>
+            <td>
+              Choose between <strong>Dark</strong> (studio dark theme, default), <strong>Light</strong>, or <strong>System</strong> (automatically follows your Windows/Linux OS dark/light preference). Applies immediately on Save.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Sound Engine</strong></td>
+            <td>
+              Selects the audio playback backend:
+              <ul>
+                <li><strong>Built-in WinMM (WAV)</strong> on Windows or <strong>Built-in PulseAudio (WAV)</strong> on Linux — always available with zero external dependencies.</li>
+                <li><strong>Auto (Prefer BASS)</strong> and <strong>BASS Audio (WAV/MP3/FLAC/OGG/AIFF)</strong> — appear automatically when <code>bass.dll</code> (Windows) or <code>libbass.so</code> (Linux) is placed next to the executable.</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Auto-create Catalog from top-level dropped folder name</strong></td>
+            <td>When enabled, dropping a pack folder (e.g. <code>808 Knock Out</code>) automatically tags all samples inside with that pack name as their Catalog.</td>
+          </tr>
+          <tr>
+            <td><strong>Auto-play sample when selected in browser</strong></td>
+            <td>Controls whether clicking a sample row automatically starts playback (synced with the <span class="ui-pill">AUTO</span> toggle on the preview deck).</td>
+          </tr>
+          <tr>
+            <td><strong>Engine Status</strong> <em>(read-only)</em></td>
+            <td>
+              Displays active backend capabilities: SQLite <strong>FTS5</strong> &amp; Trigram status, <strong>sqlite-vec (<code>vec0</code>)</strong> vs. Native Pascal Cosine fallback, vector/waveform storage format, and the currently active Sound Engine.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 id="database-maintenance">Database Maintenance</h3>
+      <div class="steps">
+        <div class="card">
+          <h4>Compact Database</h4>
+          <p>
+            Click <span class="ui-pill">Compact Database</span> to shrink <code>library.db</code> on disk. This converts any legacy float vectors to <strong>Int8 quantized vectors</strong>, compresses stored waveform peaks with <strong>zlib</strong>, and runs SQLite <code>VACUUM</code> to reclaim unused space, then reports the exact before/after file size.
+          </p>
+        </div>
+        <div class="card">
+          <h4>Clear Library DB</h4>
+          <p>
+            Click <span class="ui-pill">Clear Library DB</span> to wipe all indexed folders and samples from the database and start fresh. A confirmation prompt appears first, and <strong>your actual audio files on disk are never deleted</strong>.
+          </p>
+        </div>
+      </div>
+
+      <h3 id="catalog-rules">Catalog Rules</h3>
+      <p>
+        Click <span class="ui-pill">Catalog Rules</span> in the top-right header bar to define custom automatic tagging rules. Whenever a sample's path or filename matches a rule, Simple Sample Browser automatically assigns the specified Catalog name during import or resync.
+      </p>
+
+      <h3 id="files-and-plugins">Configuration Files &amp; Optional Plugins</h3>
+      <p>All application data is stored portably alongside the executable:</p>
+      <ul>
+        <li><code>SampleBrowser.ini</code> — stores your settings (theme, database path, sound engine preference, volume, loop/auto-play state, and Inspector visibility).</li>
+        <li><code>library.db</code> — the self-contained SQLite database holding all indexed folders, sample metadata, FTS5 search index, quantized vectors, and compressed waveform peaks.</li>
+        <li><strong>Optional audio upgrade:</strong> Place <code>bass.dll</code> (+ <code>bassflac.dll</code>) on Windows or <code>libbass.so</code> (+ <code>libbassflac.so</code>) on Linux next to the binary to unlock MP3/FLAC/OGG/AIFF preview and <code>/2</code> &amp; <code>x2</code> playback speed control.</li>
+        <li><strong>Optional vector acceleration:</strong> Place <code>vec0.dll</code> (Windows) or <code>vec0.so</code> (Linux) from <code>sqlite-vec</code> next to the binary to accelerate vector search via native SQLite extension (otherwise the built-in Pascal cosine fallback is used automatically).</li>
+      </ul>
+
+      <div class="callout warn">
+        <strong>Backing Up Your Library</strong>
+        To back up all your custom tags, catalogs, and metadata, simply copy <code>library.db</code> and <code>SampleBrowser.ini</code> while Simple Sample Browser is closed.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var saved = localStorage.getItem('ssb-manual-theme');
+      if (saved === 'light' || saved === 'dark') {
+        html.setAttribute('data-theme', saved);
+      }
+      function syncBtn() {
+        btn.textContent = html.getAttribute('data-theme') === 'dark' ? 'Light' : 'Dark';
+      }
+      syncBtn();
+      btn.addEventListener('click', function () {
+        var next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        localStorage.setItem('ssb-manual-theme', next);
+        syncBtn();
+      });
+
+      // Highlight active sidebar link while scrolling
+      var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+      var targets = links.map(function (a) {
+        return { link: a, el: document.querySelector(a.getAttribute('href')) };
+      }).filter(function (item) { return item.el !== null; });
+
+      function updateActive() {
+        var scrollY = window.scrollY + 90;
+        var current = targets[0];
+        for (var i = 0; i < targets.length; i++) {
+          if (targets[i].el.offsetTop <= scrollY) {
+            current = targets[i];
+          }
+        }
+        links.forEach(function (a) { a.classList.remove('active'); });
+        if (current) current.link.classList.add('active');
+      }
+      window.addEventListener('scroll', updateActive, { passive: true });
+      updateActive();
+    })();
+  </script>
+</body>
+</html>
