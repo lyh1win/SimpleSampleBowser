@@ -21,7 +21,7 @@ type
   TWaveformPeaks = array of TWaveformPeak;
 
   TSampleType = (stUnknown, stLoop, stOneShot);
-  TAppThemeMode = (tmDark, tmLight, tmSystem);
+  TAppThemeMode = (tmDark, tmLight, tmLightPlus, tmSystem);
 
   TCatalogInfo = record
     Id: Int64;

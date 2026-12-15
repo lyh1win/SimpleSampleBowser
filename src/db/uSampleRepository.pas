@@ -1711,10 +1711,16 @@ begin
       '       NULL, s.file_hash, s.tags ' +
       'FROM samples s ' + WhereClause;
     if WantDuplicates then
-      SQL := SQL + 'ORDER BY s.file_hash DESC, s.file_name ASC, s.duration_ms ASC LIMIT ?;'
+      SQL := SQL + 'ORDER BY s.file_hash DESC, s.file_name ASC, s.duration_ms ASC'
     else
-      SQL := SQL + 'ORDER BY s.virtual_path ASC, s.file_name ASC LIMIT ?;';
-    AddIntParam(Max(1, Filter.Limit));
+      SQL := SQL + 'ORDER BY s.virtual_path ASC, s.file_name ASC';
+    if Filter.Limit > 0 then
+    begin
+      SQL := SQL + ' LIMIT ?;';
+      AddIntParam(Filter.Limit);
+    end
+    else
+      SQL := SQL + ';';
 
     Cnt := 0;
     Cap := 128;

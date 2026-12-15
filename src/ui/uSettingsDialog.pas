@@ -102,10 +102,12 @@ begin
   FCbTheme.Style := csDropDownList;
   FCbTheme.Items.Add('Dark');
   FCbTheme.Items.Add('Light');
-  FCbTheme.Items.Add('System');
+  FCbTheme.Items.Add('Light+ (VS Code)');
+  FCbTheme.Items.Add('System (Dark Gray)');
   case FConfig.ThemeMode of
     tmLight: FCbTheme.ItemIndex := 1;
-    tmSystem: FCbTheme.ItemIndex := 2;
+    tmLightPlus: FCbTheme.ItemIndex := 2;
+    tmSystem: FCbTheme.ItemIndex := 3;
   else
     FCbTheme.ItemIndex := 0;
   end;
@@ -251,7 +253,8 @@ var
 begin
   case FCbTheme.ItemIndex of
     1: NewTheme := tmLight;
-    2: NewTheme := tmSystem;
+    2: NewTheme := tmLightPlus;
+    3: NewTheme := tmSystem;
   else
     NewTheme := tmDark;
   end;

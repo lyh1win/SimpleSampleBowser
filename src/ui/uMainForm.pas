@@ -1029,7 +1029,8 @@ var
   Samples: TSampleArray;
   FolderNodes: array of PVirtualNode;
   I, J: Integer;
-  ParentNode, NewNode: PVirtualNode;
+  ParentNode, NewNode, LastFolderNode: PVirtualNode;
+  LastFolderId: Int64;
   Data: PTreeNodeData;
   F: TSearchFilter;
 
@@ -1037,16 +1038,25 @@ var
   var
     K: Integer;
   begin
+    if (FolderId = LastFolderId) and (LastFolderNode <> nil) then
+    begin
+      Result := LastFolderNode;
+      Exit;
+    end;
     Result := nil;
     for K := 0 to High(Folders) do
       if Folders[K].Id = FolderId then
       begin
         Result := FolderNodes[K];
+        LastFolderId := FolderId;
+        LastFolderNode := Result;
         Exit;
       end;
   end;
 
 begin
+  LastFolderId := -1;
+  LastFolderNode := nil;
   FTree.BeginUpdate;
   try
     FTree.Clear;
@@ -1070,7 +1080,7 @@ begin
 
     F := DefaultSearchFilter;
     F.SearchMode := smKeyword;
-    F.Limit := 10000;
+    F.Limit := 0; // no cap: load all samples into folder tree
     Samples := FRepo.SearchSamples(F);
     for J := 0 to High(Samples) do
     begin

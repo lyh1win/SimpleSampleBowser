@@ -16,6 +16,7 @@ type
     FolderId: Int64;
     VirtualFolderPath: string;
     FolderCoverPath: string;
+    FolderCoverResolved: Boolean;
     PruneCheckOnly: Boolean;
   end;
 
@@ -38,7 +39,8 @@ type
     procedure AddTask(const Item: TImportTaskItem);
     procedure CollectDirectory(const DirPath, RootName, StopRootPath: string;
       ParentFolderId: Int64; const VirtualParent: string;
-      SeenSamples, SeenFolders: TStringList);
+      SeenSamples, SeenFolders: TStringList;
+      RootCoverKnown: Boolean = False; const InheritedCover: string = '');
     function ProcessTask(const Task: TImportTaskItem; SkipUnchanged: Boolean): Boolean;
   protected
     procedure Execute; override;
@@ -148,7 +150,8 @@ end;
 
 procedure TImportWorker.CollectDirectory(const DirPath, RootName,
   StopRootPath: string; ParentFolderId: Int64; const VirtualParent: string;
-  SeenSamples, SeenFolders: TStringList);
+  SeenSamples, SeenFolders: TStringList;
+  RootCoverKnown: Boolean; const InheritedCover: string);
 var
   CleanDir, FolderName, VirtualPath, CoverPath, FilePath, Ext: string;
   FolderId: Int64;
@@ -167,7 +170,10 @@ begin
   else
     VirtualPath := VirtualParent + '/' + FolderName;
 
-  CoverPath := FindCoverPngForFolder(CleanDir, StopRootPath);
+  if RootCoverKnown then
+    CoverPath := InheritedCover
+  else
+    CoverPath := FindCoverImageForFolder(CleanDir, StopRootPath);
   FolderId := FRepo.UpsertFolder(ParentFolderId, RootName, FolderName,
     CleanDir, VirtualPath, CoverPath);
 
@@ -209,6 +215,7 @@ begin
         Item.FolderId := FolderId;
         Item.VirtualFolderPath := VirtualPath;
         Item.FolderCoverPath := CoverPath;
+        Item.FolderCoverResolved := True;
         Item.PruneCheckOnly := False;
         AddTask(Item);
       end;
@@ -218,7 +225,7 @@ begin
     begin
       if Terminated then Exit;
       CollectDirectory(SubDirs[I], RootName, StopRootPath, FolderId, VirtualPath,
-        SeenSamples, SeenFolders);
+        SeenSamples, SeenFolders, True, CoverPath);
     end;
   finally
     SubDirs.Free;
@@ -259,10 +266,10 @@ begin
   Sample.FileSize := CurSize;
   Sample.FileMTime := CurMTime;
 
-  if Task.FolderCoverPath <> '' then
+  if Task.FolderCoverResolved or (Task.FolderCoverPath <> '') then
     ResolvedCover := Task.FolderCoverPath
   else
-    ResolvedCover := FindCoverPngForFolder(ExtractFileDir(Sample.FullPath), Task.StopRootPath);
+    ResolvedCover := FindCoverImageForFolder(ExtractFileDir(Sample.FullPath), Task.StopRootPath);
   Sample.CoverPath := ResolvedCover;
 
   // On resync, skip expensive audio decoding if file size & mtime are unchanged
@@ -402,7 +409,7 @@ begin
             ParentDir := ExcludeTrailingPathDelimiter(ExtractFileDir(CleanPath));
             RootName := ExtractFileName(ParentDir);
             if RootName = '' then RootName := 'Loose Samples';
-            CoverPath := FindCoverPngForFolder(ParentDir, ParentDir);
+            CoverPath := FindCoverImageForFolder(ParentDir, ParentDir);
             FolderId := FRepo.UpsertFolder(0, RootName, RootName, ParentDir,
               '/ROOT/' + RootName, CoverPath);
             Item.FilePath := CleanPath;
@@ -411,6 +418,7 @@ begin
             Item.FolderId := FolderId;
             Item.VirtualFolderPath := '/ROOT/' + RootName;
             Item.FolderCoverPath := CoverPath;
+            Item.FolderCoverResolved := True;
             Item.PruneCheckOnly := False;
             AddTask(Item);
           end;
@@ -463,10 +471,14 @@ begin
             FTasks[I].VirtualFolderPath,
             FTaskCount, I + 1, Imported, Skipped, Removed);
 
-          if ProcessTask(FTasks[I], FIsResync) then
-            Inc(Imported)
-          else
+          try
+            if ProcessTask(FTasks[I], FIsResync) then
+              Inc(Imported)
+            else
+              Inc(Skipped);
+          except
             Inc(Skipped);
+          end;
 
           // Commit & notify UI after every folder finishes (or every COMMIT_BATCH_SIZE files)
           if (I = FTaskCount - 1) or
