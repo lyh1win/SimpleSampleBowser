@@ -510,13 +510,13 @@
         <li><strong>Progress display:</strong> Watch live progress in the <strong>bottom status bar</strong> and the <strong>window title bar</strong> (for example, <code>Simple Sample Browser [Importing 42%]</code>).</li>
         <li><strong>Automatic metadata extraction:</strong> Each file's path and filename are parsed to detect <em>Genre</em>, <em>Instrument</em>, <em>Musical Key</em>, <em>BPM</em>, and <em>Loop vs. One-Shot</em> type.</li>
         <li><strong>Automatic Catalog assignment:</strong> By default, the top-level dropped folder name becomes a Catalog, and any matching <a href="#catalog-rules">Catalog Rules</a> are applied automatically.</li>
-        <li><strong>Pack cover art (<code>cover.png</code>):</strong> If a folder (or parent pack folder) contains a <code>cover.png</code> image, it is automatically linked and displayed in both the bottom-left preview deck and the right-hand Inspector.</li>
+        <li><strong>Library cover art (JPG/PNG):</strong> Automatically picks the first <code>.jpg</code> / <code>.jpeg</code> / <code>.png</code> found under a subfolder containing <code>artwork</code> or <code>preview</code>; if none exists, falls back to the first <code>.jpg</code> / <code>.png</code> found in the library folder tree and displays it in both the bottom-left preview deck and the right-hand Inspector.</li>
         <li><strong>Search &amp; similarity indexing:</strong> Each sample gets a checksum hash (for duplicate detection), compressed waveform peaks, and quantized acoustic + text vectors for semantic and similarity search.</li>
       </ul>
 
       <div class="callout tip">
-        <strong>Tip: Organize packs with cover.png</strong>
-        Place a <code>cover.png</code> inside any sample pack's root folder (or subfolder) before importing or resyncing. Every sample inside that folder tree will automatically display the artwork when selected.
+        <strong>Tip: Organize packs with Artwork / Preview folders</strong>
+        Place your pack cover image (<code>.jpg</code> or <code>.png</code>) inside an <code>Artwork</code> or <code>Preview</code> subfolder (or directly in the pack's root folder) before importing or resyncing. Every sample inside that library will automatically display the artwork when selected.
       </div>
 
       <h3 id="resync-library">Keeping Your Library Up to Date</h3>
@@ -570,7 +570,7 @@
           <div class="ui-box inspector">
             <span class="box-label">5. Right Inspector</span>
             <div class="box-items">
-              <code>cover.png</code> preview<br />
+              Cover artwork preview<br />
               File specs &amp; catalogs<br />
               Editable Genre, Instrument, Key, BPM, Type, Tags<br />
               <code>Save Tags</code> &nbsp;<code>Find Similar</code>
@@ -675,7 +675,7 @@
         The collapsible right panel (drag its left edge to resize, or toggle with <span class="ui-pill">Inspector</span>) displays detailed metadata for the currently selected sample:
       </p>
       <ul>
-        <li>Large <code>cover.png</code> artwork preview (when available in the sample's folder hierarchy).</li>
+        <li>Large cover artwork preview (resolved from <code>artwork</code>/<code>preview</code> folders or first <code>.jpg</code>/<code>.png</code> in the library).</li>
         <li>Filename, audio technical specs (format, sample rate, channels, duration), and assigned Catalogs.</li>
         <li>Editable fields for <strong>Genre</strong>, <strong>Instrument</strong>, <strong>Key</strong>, <strong>BPM</strong>, <strong>Type</strong> (<code>Unknown</code> / <code>Loop</code> / <code>One-Shot</code>), and comma-separated <strong>Tags</strong>.</li>
         <li>Click <span class="ui-pill">Save Tags</span> to persist your edits and refresh the sample's search vectors, or click <span class="ui-pill">Find Similar</span> directly from the Inspector.</li>
@@ -756,7 +756,7 @@
           <tr>
             <td><strong>Theme</strong></td>
             <td>
-              Choose between <strong>Dark</strong> (studio dark theme, default), <strong>Light</strong>, or <strong>System</strong> (automatically follows your Windows/Linux OS dark/light preference). Applies immediately on Save.
+              Choose between <strong>Dark</strong> (studio dark theme, default), <strong>Light</strong>, <strong>Light+ (VS Code)</strong>, or <strong>System (Dark Gray)</strong>. Applies immediately on Save.
             </td>
           </tr>
           <tr>

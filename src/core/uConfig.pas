@@ -81,6 +81,7 @@ begin
     ShowRightInspector := Ini.ReadBool('UI', 'ShowRightInspector', ShowRightInspector);
     ThemeStr := LowerCase(Trim(Ini.ReadString('UI', 'ThemeMode', 'dark')));
     if ThemeStr = 'light' then ThemeMode := tmLight
+    else if (ThemeStr = 'light+') or (ThemeStr = 'lightplus') then ThemeMode := tmLightPlus
     else if ThemeStr = 'system' then ThemeMode := tmSystem
     else ThemeMode := tmDark;
     AudioBackendPref := LowerCase(Trim(Ini.ReadString('Audio', 'Backend', AudioBackendPref)));
@@ -101,6 +102,7 @@ begin
   try
     case ThemeMode of
       tmLight: ThemeStr := 'light';
+      tmLightPlus: ThemeStr := 'light+';
       tmSystem: ThemeStr := 'system';
     else
       ThemeStr := 'dark';

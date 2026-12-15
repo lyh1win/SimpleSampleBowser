@@ -22,6 +22,8 @@ function ParseSampleMetadata(const FullPath, FileName: string;
 function MatchesCatalogRule(const Rule: TCatalogRule;
   const FullPath, FileName: string): Boolean;
 
+function IsCoverImageExt(const FileName: string): Boolean;
+function FindCoverImageForFolder(const FolderPath, StopAtRootPath: string): string;
 function FindCoverPngForFolder(const FolderPath, StopAtRootPath: string): string;
 function IsSupportedAudioExt(const Ext: string): Boolean;
 
@@ -318,40 +320,154 @@ begin
   end;
 end;
 
-function FindCoverPngForFolder(const FolderPath, StopAtRootPath: string): string;
+function IsCoverImageExt(const FileName: string): Boolean;
 var
-  CurDir, NextDir, StopDir, Candidate: string;
+  Ext: string;
+begin
+  Ext := LowerCase(ExtractFileExt(FileName));
+  Result := (Ext = '.jpg') or (Ext = '.jpeg') or (Ext = '.png');
+end;
+
+function IsArtworkOrPreviewName(const NameOrPath: string): Boolean;
+var
+  L: string;
+begin
+  L := LowerCase(NameOrPath);
+  Result := (Pos('artwork', L) > 0) or (Pos('preview', L) > 0);
+end;
+
+function FindFirstImageInDir(const DirPath: string; Recursive: Boolean): string;
+var
   SR: TSearchRec;
+  Files, SubDirs: TStringList;
+  I: Integer;
+  BaseDir: string;
 begin
   Result := '';
-  CurDir := ExcludeTrailingPathDelimiter(ExpandFileName(FolderPath));
-  StopDir := ExcludeTrailingPathDelimiter(ExpandFileName(StopAtRootPath));
+  if (DirPath = '') or (not DirectoryExists(DirPath)) then Exit;
+  BaseDir := IncludeTrailingPathDelimiter(DirPath);
 
-  while CurDir <> '' do
-  begin
-    Candidate := IncludeTrailingPathDelimiter(CurDir) + 'cover.png';
-    if FileExists(Candidate) then
-    begin
-      Result := Candidate;
-      Exit;
-    end;
-    {$IFNDEF WINDOWS}
-    // Case-insensitive cover.png check on Unix filesystems
-    if FindFirst(IncludeTrailingPathDelimiter(CurDir) + '*.png', faAnyFile, SR) = 0 then
+  Files := TStringList.Create;
+  SubDirs := TStringList.Create;
+  try
+    if FindFirst(BaseDir + '*', faAnyFile, SR) = 0 then
     begin
       try
         repeat
-          if SameText(SR.Name, 'cover.png') then
+          if (SR.Name = '.') or (SR.Name = '..') then Continue;
+          if (SR.Attr and faDirectory) <> 0 then
           begin
-            Result := IncludeTrailingPathDelimiter(CurDir) + SR.Name;
-            Exit;
+            if Recursive then
+              SubDirs.Add(BaseDir + SR.Name);
+          end
+          else if IsCoverImageExt(SR.Name) then
+            Files.Add(BaseDir + SR.Name);
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+    end;
+
+    if Files.Count > 0 then
+    begin
+      Files.Sort;
+      Result := Files[0];
+      Exit;
+    end;
+
+    if Recursive and (SubDirs.Count > 0) then
+    begin
+      SubDirs.Sort;
+      for I := 0 to SubDirs.Count - 1 do
+      begin
+        Result := FindFirstImageInDir(SubDirs[I], True);
+        if Result <> '' then Exit;
+      end;
+    end;
+  finally
+    Files.Free;
+    SubDirs.Free;
+  end;
+end;
+
+function FindFirstImageInArtworkOrPreviewSubdirs(const DirPath: string; Recursive: Boolean): string;
+var
+  SR: TSearchRec;
+  PriorityDirs, OtherDirs: TStringList;
+  I: Integer;
+  BaseDir: string;
+begin
+  Result := '';
+  if (DirPath = '') or (not DirectoryExists(DirPath)) then Exit;
+  BaseDir := IncludeTrailingPathDelimiter(DirPath);
+
+  PriorityDirs := TStringList.Create;
+  OtherDirs := TStringList.Create;
+  try
+    if FindFirst(BaseDir + '*', faAnyFile, SR) = 0 then
+    begin
+      try
+        repeat
+          if (SR.Name = '.') or (SR.Name = '..') then Continue;
+          if (SR.Attr and faDirectory) <> 0 then
+          begin
+            if IsArtworkOrPreviewName(SR.Name) then
+              PriorityDirs.Add(BaseDir + SR.Name)
+            else if Recursive then
+              OtherDirs.Add(BaseDir + SR.Name);
           end;
         until FindNext(SR) <> 0;
       finally
         FindClose(SR);
       end;
     end;
-    {$ENDIF}
+
+    PriorityDirs.Sort;
+    for I := 0 to PriorityDirs.Count - 1 do
+    begin
+      Result := FindFirstImageInDir(PriorityDirs[I], True);
+      if Result <> '' then Exit;
+    end;
+
+    if Recursive then
+    begin
+      OtherDirs.Sort;
+      for I := 0 to OtherDirs.Count - 1 do
+      begin
+        Result := FindFirstImageInArtworkOrPreviewSubdirs(OtherDirs[I], True);
+        if Result <> '' then Exit;
+      end;
+    end;
+  finally
+    PriorityDirs.Free;
+    OtherDirs.Free;
+  end;
+end;
+
+function FindCoverImageForFolder(const FolderPath, StopAtRootPath: string): string;
+var
+  CurDir, NextDir, StopDir: string;
+begin
+  Result := '';
+  if Trim(FolderPath) = '' then Exit;
+  CurDir := ExcludeTrailingPathDelimiter(ExpandFileName(FolderPath));
+  if Trim(StopAtRootPath) <> '' then
+    StopDir := ExcludeTrailingPathDelimiter(ExpandFileName(StopAtRootPath))
+  else
+    StopDir := CurDir;
+
+  // Priority 1: first jpg/png under a path containing "artwork" or "preview"
+  while CurDir <> '' do
+  begin
+    if IsArtworkOrPreviewName(ExtractFileName(CurDir)) then
+    begin
+      Result := FindFirstImageInDir(CurDir, True);
+      if Result <> '' then Exit;
+    end;
+
+    Result := FindFirstImageInArtworkOrPreviewSubdirs(CurDir, False);
+    if Result <> '' then Exit;
+
     if SameText(CurDir, StopDir) then
       Break;
     NextDir := ExcludeTrailingPathDelimiter(ExtractFileDir(CurDir));
@@ -359,6 +475,36 @@ begin
       Break;
     CurDir := NextDir;
   end;
+
+  // Also check nested artwork/preview folders under the library root
+  if DirectoryExists(StopDir) then
+  begin
+    Result := FindFirstImageInArtworkOrPreviewSubdirs(StopDir, True);
+    if Result <> '' then Exit;
+  end;
+
+  // Priority 2: fallback to first jpg/png found (current folder up to root, then root tree)
+  CurDir := ExcludeTrailingPathDelimiter(ExpandFileName(FolderPath));
+  while CurDir <> '' do
+  begin
+    Result := FindFirstImageInDir(CurDir, False);
+    if Result <> '' then Exit;
+
+    if SameText(CurDir, StopDir) then
+      Break;
+    NextDir := ExcludeTrailingPathDelimiter(ExtractFileDir(CurDir));
+    if (NextDir = CurDir) or ((Length(NextDir) <= 3) and (Pos(':', NextDir) > 0)) then
+      Break;
+    CurDir := NextDir;
+  end;
+
+  if DirectoryExists(StopDir) then
+    Result := FindFirstImageInDir(StopDir, True);
+end;
+
+function FindCoverPngForFolder(const FolderPath, StopAtRootPath: string): string;
+begin
+  Result := FindCoverImageForFolder(FolderPath, StopAtRootPath);
 end;
 
 function IsSupportedAudioExt(const Ext: string): Boolean;

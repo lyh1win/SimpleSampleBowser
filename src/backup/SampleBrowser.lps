@@ -4,16 +4,31 @@
     <PathDelim Value="\"/>
     <Version Value="12"/>
     <BuildModes Active="Win64"/>
-    <Units Count="1">
+    <Units Count="2">
       <Unit0>
         <Filename Value="SampleBrowser.lpr"/>
         <IsPartOfProject Value="True"/>
-        <IsVisibleTab Value="True"/>
+        <TopLine Value="4"/>
+        <CursorPos X="32" Y="25"/>
         <UsageCount Value="20"/>
         <Loaded Value="True"/>
       </Unit0>
+      <Unit1>
+        <Filename Value="ui\uSplashForm.pas"/>
+        <IsVisibleTab Value="True"/>
+        <EditorIndex Value="1"/>
+        <TopLine Value="69"/>
+        <CursorPos X="36" Y="23"/>
+        <UsageCount Value="10"/>
+        <Loaded Value="True"/>
+      </Unit1>
     </Units>
-    <JumpHistory HistoryIndex="-1"/>
+    <JumpHistory Count="1">
+      <Position1>
+        <Filename Value="SampleBrowser.lpr"/>
+        <Caret Line="25" Column="32" TopLine="4"/>
+      </Position1>
+    </JumpHistory>
     <RunParams>
       <FormatVersion Value="2"/>
       <Modes ActiveMode=""/>

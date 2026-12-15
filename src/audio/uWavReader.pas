@@ -231,7 +231,10 @@ begin
             else if (Result.AudioFormat = 3) and (Result.BitsPerSample = 32) then
             begin
               Move(RawBuf[Offset + C * 4], F32, 4);
-              Val := EnsureRange(F32, -1.0, 1.0);
+              if IsNan(F32) or IsInfinite(F32) then
+                Val := 0.0
+              else
+                Val := EnsureRange(F32, -1.0, 1.0);
             end;
             SampleSum := SampleSum + Val;
           end;

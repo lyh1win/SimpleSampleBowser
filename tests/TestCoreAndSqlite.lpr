@@ -77,7 +77,7 @@ procedure TestMetadataParser;
 var
   Meta: TParsedSampleMetadata;
   Rule: TCatalogRule;
-  TmpRoot, TmpSub, CoverFile, FoundCover: string;
+  TmpRoot, TmpSub, TmpArt, TmpPrev, CoverFile, ArtFile, PrevFile, FoundCover: string;
   FS: TFileStream;
 begin
   WriteLn('--- Testing Metadata Parser ---');
@@ -105,20 +105,43 @@ begin
     'D:\Samples\8 Bit Weapon - A Chiptune Odyssey\Loops\lead.wav', 'lead.wav'),
     'Catalog path rule matches');
 
-  // Test cover.png ancestor fallback
+  // Test cover image resolution: artwork/preview priority + first jpg/png fallback
   TmpRoot := IncludeTrailingPathDelimiter(GetTempDir) + 'sb_test_cover';
   TmpSub := IncludeTrailingPathDelimiter(TmpRoot) + 'Loops';
+  TmpArt := IncludeTrailingPathDelimiter(TmpRoot) + 'Artwork';
+  TmpPrev := IncludeTrailingPathDelimiter(TmpRoot) + 'Preview';
   ForceDirectories(TmpSub);
   CoverFile := IncludeTrailingPathDelimiter(TmpRoot) + 'cover.png';
+  ArtFile := IncludeTrailingPathDelimiter(TmpArt) + 'pack_art.jpg';
+  PrevFile := IncludeTrailingPathDelimiter(TmpPrev) + 'thumb.png';
   FS := TFileStream.Create(CoverFile, fmCreate);
   FS.Free;
   try
-    FoundCover := FindCoverPngForFolder(TmpSub, TmpRoot);
-    AssertTrue(SameText(FoundCover, CoverFile), 'cover.png resolved from parent pack folder');
+    // Fallback when no artwork/preview folder exists
+    FoundCover := FindCoverImageForFolder(TmpSub, TmpRoot);
+    AssertTrue(SameText(FoundCover, CoverFile), 'Fallback first jpg/png resolved from parent pack folder');
+
+    // Preview folder takes priority over root image
+    ForceDirectories(TmpPrev);
+    FS := TFileStream.Create(PrevFile, fmCreate);
+    FS.Free;
+    FoundCover := FindCoverImageForFolder(TmpSub, TmpRoot);
+    AssertTrue(SameText(FoundCover, PrevFile), 'Preview folder png prioritized over root cover');
+
+    // Artwork folder (sorted before Preview) takes priority over root cover
+    ForceDirectories(TmpArt);
+    FS := TFileStream.Create(ArtFile, fmCreate);
+    FS.Free;
+    FoundCover := FindCoverImageForFolder(TmpSub, TmpRoot);
+    AssertTrue(SameText(FoundCover, ArtFile), 'Artwork folder jpg prioritized over root cover');
   finally
-    DeleteFile(CoverFile);
-    RemoveDir(TmpSub);
-    RemoveDir(TmpRoot);
+    if FileExists(ArtFile) then DeleteFile(ArtFile);
+    if FileExists(PrevFile) then DeleteFile(PrevFile);
+    if FileExists(CoverFile) then DeleteFile(CoverFile);
+    if DirectoryExists(TmpArt) then RemoveDir(TmpArt);
+    if DirectoryExists(TmpPrev) then RemoveDir(TmpPrev);
+    if DirectoryExists(TmpSub) then RemoveDir(TmpSub);
+    if DirectoryExists(TmpRoot) then RemoveDir(TmpRoot);
   end;
 end;
 
