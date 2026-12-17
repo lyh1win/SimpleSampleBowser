@@ -317,7 +317,8 @@ end;
 
 procedure TImportWorker.Execute;
 var
-  I, Imported, Skipped, Removed: Integer;
+  TIdx, I, TargetCount, Imported, Skipped, Removed, TotalDone: Integer;
+  TargetImported, TargetSkipped: Integer;
   P, CleanPath, ParentDir, RootName, StopRoot, CoverPath, Ext, VRoot: string;
   FolderId: Int64;
   Item: TImportTaskItem;
@@ -328,36 +329,42 @@ begin
   Imported := 0;
   Skipped := 0;
   Removed := 0;
+  TotalDone := 0;
+  TargetCount := Length(FTargets);
   try
     FRules := FRepo.ListCatalogRules;
 
-    // Phase 1: Scan folders & prune missing items for resync targets
-    FDb.Lock;
-    try
-      FDb.BeginTransaction;
-      InTx := True;
-    finally
-      FDb.Unlock;
-    end;
+    // Process one dropped/resync target at a time so large multi-folder imports
+    // start committing samples right away without holding one giant DB transaction.
+    for TIdx := 0 to TargetCount - 1 do
+    begin
+      if Terminated then Break;
+      P := Trim(FTargets[TIdx].DiskPath);
+      if P = '' then Continue;
+      CleanPath := ExcludeTrailingPathDelimiter(ExpandFileName(P));
 
-    try
-      for I := 0 to High(FTargets) do
-      begin
-        if Terminated then Break;
-        P := Trim(FTargets[I].DiskPath);
-        if P = '' then Continue;
-        CleanPath := ExcludeTrailingPathDelimiter(ExpandFileName(P));
+      FTaskCount := 0;
 
+      // Phase 1 (for this target): Scan folders & prune missing items
+      FDb.Lock;
+      try
+        FDb.BeginTransaction;
+        InTx := True;
+      finally
+        FDb.Unlock;
+      end;
+
+      try
         if DirectoryExists(CleanPath) then
         begin
-          RootName := FTargets[I].RootName;
+          RootName := FTargets[TIdx].RootName;
           if RootName = '' then RootName := ExtractFileName(CleanPath);
           if RootName = '' then RootName := 'Samples';
 
-          StopRoot := FTargets[I].StopRootPath;
+          StopRoot := FTargets[TIdx].StopRootPath;
           if StopRoot = '' then StopRoot := CleanPath;
 
-          if FTargets[I].PruneMissing then
+          if FTargets[TIdx].PruneMissing then
           begin
             SeenSamples := TStringList.Create;
             SeenSamples.CaseSensitive := False;
@@ -376,15 +383,15 @@ begin
 
           try
             CollectDirectory(CleanPath, RootName, StopRoot,
-              FTargets[I].ParentFolderId, FTargets[I].VirtualParent,
+              FTargets[TIdx].ParentFolderId, FTargets[TIdx].VirtualParent,
               SeenSamples, SeenFolders);
 
-            if (not Terminated) and FTargets[I].PruneMissing then
+            if (not Terminated) and FTargets[TIdx].PruneMissing then
             begin
-              if FTargets[I].VirtualParent = '' then
+              if FTargets[TIdx].VirtualParent = '' then
                 VRoot := '/ROOT/' + ExtractFileName(CleanPath)
               else
-                VRoot := FTargets[I].VirtualParent + '/' + ExtractFileName(CleanPath);
+                VRoot := FTargets[TIdx].VirtualParent + '/' + ExtractFileName(CleanPath);
               Removed := Removed + FRepo.PruneMissingUnderFolder(VRoot, SeenSamples, SeenFolders);
             end;
           finally
@@ -392,13 +399,13 @@ begin
             SeenFolders.Free;
           end;
         end
-        else if FTargets[I].PruneMissing then
+        else if FTargets[TIdx].PruneMissing then
         begin
           // Entire folder was deleted from disk
-          if FTargets[I].VirtualParent = '' then
+          if FTargets[TIdx].VirtualParent = '' then
             VRoot := '/ROOT/' + ExtractFileName(CleanPath)
           else
-            VRoot := FTargets[I].VirtualParent + '/' + ExtractFileName(CleanPath);
+            VRoot := FTargets[TIdx].VirtualParent + '/' + ExtractFileName(CleanPath);
           Removed := Removed + FRepo.PruneMissingUnderFolder(VRoot, nil, nil);
         end
         else if FileExists(CleanPath) then
@@ -423,100 +430,13 @@ begin
             AddTask(Item);
           end;
         end;
-      end;
 
-      FDb.Lock;
-      try
-        FDb.Commit;
-        InTx := False;
-      finally
-        FDb.Unlock;
-      end;
-    except
-      on E: Exception do
-      begin
-        if InTx then
-        begin
-          FDb.Lock;
-          try
-            FDb.Rollback;
-            InTx := False;
-          finally
-            FDb.Unlock;
-          end;
-        end;
-        raise;
-      end;
-    end;
-
-    // Phase 2: Process audio samples in batched WAL transactions
-    if (not Terminated) and (FTaskCount > 0) then
-    begin
-      FDb.Lock;
-      try
-        FDb.BeginTransaction;
-        InTx := True;
-      finally
-        FDb.Unlock;
-      end;
-
-      try
-        for I := 0 to FTaskCount - 1 do
-        begin
-          if Terminated then Break;
-
-          SetProgress(
-            'Importing samples...',
-            ExtractFileName(FTasks[I].FilePath),
-            FTasks[I].VirtualFolderPath,
-            FTaskCount, I + 1, Imported, Skipped, Removed);
-
-          try
-            if ProcessTask(FTasks[I], FIsResync) then
-              Inc(Imported)
-            else
-              Inc(Skipped);
-          except
-            Inc(Skipped);
-          end;
-
-          // Commit & notify UI after every folder finishes (or every COMMIT_BATCH_SIZE files)
-          if (I = FTaskCount - 1) or
-             (FTasks[I + 1].FolderId <> FTasks[I].FolderId) or
-             (((Imported + Skipped) mod COMMIT_BATCH_SIZE) = 0) then
-          begin
-            FDb.Lock;
-            try
-              FDb.Commit;
-              if I < FTaskCount - 1 then
-                FDb.BeginTransaction
-              else
-                InTx := False;
-            finally
-              FDb.Unlock;
-            end;
-
-            if (I = FTaskCount - 1) or (FTasks[I + 1].FolderId <> FTasks[I].FolderId) then
-            begin
-              FProgressLock.Enter;
-              try
-                Inc(FProgress.CompletedFolderGen);
-              finally
-                FProgressLock.Leave;
-              end;
-            end;
-          end;
-        end;
-
-        if InTx then
-        begin
-          FDb.Lock;
-          try
-            FDb.Commit;
-            InTx := False;
-          finally
-            FDb.Unlock;
-          end;
+        FDb.Lock;
+        try
+          FDb.Commit;
+          InTx := False;
+        finally
+          FDb.Unlock;
         end;
       except
         on E: Exception do
@@ -534,11 +454,109 @@ begin
           raise;
         end;
       end;
+
+      // Phase 2 (for this target): Process audio samples in batched WAL transactions
+      if (not Terminated) and (FTaskCount > 0) then
+      begin
+        TargetImported := 0;
+        TargetSkipped := 0;
+
+        FDb.Lock;
+        try
+          FDb.BeginTransaction;
+          InTx := True;
+        finally
+          FDb.Unlock;
+        end;
+
+        try
+          for I := 0 to FTaskCount - 1 do
+          begin
+            if Terminated then Break;
+
+            SetProgress(
+              'Importing samples...',
+              ExtractFileName(FTasks[I].FilePath),
+              FTasks[I].VirtualFolderPath,
+              FTaskCount, I + 1, TargetImported, TargetSkipped, Removed);
+
+            try
+              if ProcessTask(FTasks[I], FIsResync) then
+              begin
+                Inc(Imported);
+                Inc(TargetImported);
+              end
+              else
+              begin
+                Inc(Skipped);
+                Inc(TargetSkipped);
+              end;
+            except
+              Inc(Skipped);
+              Inc(TargetSkipped);
+            end;
+            Inc(TotalDone);
+
+            // Commit & notify UI after every folder finishes (or every COMMIT_BATCH_SIZE files)
+            if (I = FTaskCount - 1) or
+               (FTasks[I + 1].FolderId <> FTasks[I].FolderId) or
+               ((TotalDone mod COMMIT_BATCH_SIZE) = 0) then
+            begin
+              FDb.Lock;
+              try
+                FDb.Commit;
+                if I < FTaskCount - 1 then
+                  FDb.BeginTransaction
+                else
+                  InTx := False;
+              finally
+                FDb.Unlock;
+              end;
+
+              if (I = FTaskCount - 1) or (FTasks[I + 1].FolderId <> FTasks[I].FolderId) then
+              begin
+                FProgressLock.Enter;
+                try
+                  Inc(FProgress.CompletedFolderGen);
+                finally
+                  FProgressLock.Leave;
+                end;
+              end;
+            end;
+          end;
+
+          if InTx then
+          begin
+            FDb.Lock;
+            try
+              FDb.Commit;
+              InTx := False;
+            finally
+              FDb.Unlock;
+            end;
+          end;
+        except
+          on E: Exception do
+          begin
+            if InTx then
+            begin
+              FDb.Lock;
+              try
+                FDb.Rollback;
+                InTx := False;
+              finally
+                FDb.Unlock;
+              end;
+            end;
+            raise;
+          end;
+        end;
+      end;
     end;
 
     FProgressLock.Enter;
     try
-      FProgress.TotalFiles := FTaskCount;
+      FProgress.TotalFiles := TotalDone;
       FProgress.ImportedCount := Imported;
       FProgress.SkippedCount := Skipped;
       FProgress.RemovedCount := Removed;

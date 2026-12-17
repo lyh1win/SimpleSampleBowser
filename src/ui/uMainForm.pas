@@ -26,6 +26,11 @@ type
 
   TBrowserViewMode = (bvmLibraryFolders, bvmAllSamples);
 
+  TQueuedImportJob = record
+    Targets: TImportTargetArray;
+    IsResync: Boolean;
+  end;
+
   TMainForm = class(TForm)
   private
     FConfig: TAppConfig;
@@ -33,7 +38,9 @@ type
     FRepo: TSampleRepository;
     FAudio: IAudioEngine;
     FImportWorker: TImportWorker;
+    FImportQueue: array of TQueuedImportJob;
     FLastSeenFolderGen: Integer;
+    FLastLiveRefreshTick: QWord;
     FPendingDropPaths: TStringList;
     FViewMode: TBrowserViewMode;
     FCurrentSample: TSampleItem;
@@ -168,6 +175,9 @@ type
     procedure LoadCoverImage(const CoverPath: string);
     procedure StartImportPaths(const Paths: TStrings);
     procedure StartImportTargets(const Targets: TImportTargetArray; IsResync: Boolean);
+    procedure LaunchImportWorker(const Targets: TImportTargetArray; IsResync: Boolean);
+    function QueuedTargetCount: Integer;
+    function StartNextQueuedImport: Boolean;
     procedure DoDeferredImport(Data: PtrInt);
     procedure UpdateTransportButtons;
     procedure ClearCurrentPreview;
@@ -312,6 +322,7 @@ end;
 
 destructor TMainForm.Destroy;
 begin
+  SetLength(FImportQueue, 0);
   if FImportWorker <> nil then
   begin
     FImportWorker.Terminate;
@@ -1451,26 +1462,38 @@ begin
   StartImportTargets(Targets, False);
 end;
 
-procedure TMainForm.StartImportTargets(const Targets: TImportTargetArray;
-  IsResync: Boolean);
+function TMainForm.QueuedTargetCount: Integer;
+var
+  I: Integer;
 begin
-  if Length(Targets) = 0 then Exit;
-  if FImportWorker <> nil then
-  begin
-    FLblImportStatus.Caption := 'An import or resync is already running in the background...';
-    Exit;
-  end;
+  Result := 0;
+  for I := 0 to High(FImportQueue) do
+    Result := Result + Length(FImportQueue[I].Targets);
+end;
 
+procedure TMainForm.LaunchImportWorker(const Targets: TImportTargetArray;
+  IsResync: Boolean);
+var
+  QCount: Integer;
+  QSuffix: string;
+begin
   FLastSeenFolderGen := 0;
+  FLastLiveRefreshTick := GetTickCount64;
+  QCount := QueuedTargetCount;
+  if QCount > 0 then
+    QSuffix := Format(' (+%d queued)', [QCount])
+  else
+    QSuffix := '';
+
   if IsResync then
   begin
-    FLblImportStatus.Caption := 'Resyncing folders in background...';
-    FImportTitleStatus := 'Resyncing...';
+    FLblImportStatus.Caption := 'Resyncing folders in background' + QSuffix + '...';
+    FImportTitleStatus := 'Resyncing...' + QSuffix;
   end
   else
   begin
-    FLblImportStatus.Caption := 'Scanning & indexing samples in background...';
-    FImportTitleStatus := 'Scanning...';
+    FLblImportStatus.Caption := 'Scanning & indexing samples in background' + QSuffix + '...';
+    FImportTitleStatus := 'Scanning...' + QSuffix;
   end;
   UpdateWindowTitle;
 
@@ -1483,26 +1506,81 @@ begin
   FImportTimer.Enabled := True;
 end;
 
+function TMainForm.StartNextQueuedImport: Boolean;
+var
+  NextJob: TQueuedImportJob;
+  I, N: Integer;
+begin
+  Result := False;
+  N := Length(FImportQueue);
+  if N = 0 then Exit;
+
+  NextJob := FImportQueue[0];
+  for I := 1 to N - 1 do
+    FImportQueue[I - 1] := FImportQueue[I];
+  SetLength(FImportQueue, N - 1);
+
+  LaunchImportWorker(NextJob.Targets, NextJob.IsResync);
+  Result := True;
+end;
+
+procedure TMainForm.StartImportTargets(const Targets: TImportTargetArray;
+  IsResync: Boolean);
+var
+  N, QCount: Integer;
+begin
+  if Length(Targets) = 0 then Exit;
+  if FImportWorker <> nil then
+  begin
+    // Queue new drops / resync requests instead of discarding them
+    N := Length(FImportQueue);
+    SetLength(FImportQueue, N + 1);
+    FImportQueue[N].Targets := Copy(Targets, 0, Length(Targets));
+    FImportQueue[N].IsResync := IsResync;
+
+    QCount := QueuedTargetCount;
+    FLblImportStatus.Caption := Format('Added %d item(s) to import queue (%d queued).',
+      [Length(Targets), QCount]);
+    Exit;
+  end;
+
+  LaunchImportWorker(Targets, IsResync);
+end;
+
 procedure TMainForm.OnImportTimerTick(Sender: TObject);
+const
+  LIVE_REFRESH_INTERVAL_MS = 1500;
 var
   P: TImportProgress;
-  DoneCnt, Pct: Integer;
+  DoneCnt, Pct, QCount: Integer;
+  QSuffix: string;
+  NowTick: QWord;
 begin
   if FImportWorker = nil then
   begin
-    FImportTimer.Enabled := False;
+    if not StartNextQueuedImport then
+      FImportTimer.Enabled := False;
     Exit;
   end;
 
   P := FImportWorker.GetProgressSnapshot;
+  NowTick := GetTickCount64;
 
-  // Refresh the browser live after every completed folder!
-  if P.CompletedFolderGen > FLastSeenFolderGen then
+  // Throttle live UI refreshes during large imports so the UI stays responsive
+  if (P.CompletedFolderGen > FLastSeenFolderGen) and
+     (NowTick - FLastLiveRefreshTick >= LIVE_REFRESH_INTERVAL_MS) then
   begin
     FLastSeenFolderGen := P.CompletedFolderGen;
+    FLastLiveRefreshTick := NowTick;
     RefreshFacetsAndCount;
     RefreshBrowser;
   end;
+
+  QCount := QueuedTargetCount;
+  if QCount > 0 then
+    QSuffix := Format(' (+%d queued)', [QCount])
+  else
+    QSuffix := '';
 
   if not P.Finished then
   begin
@@ -1511,33 +1589,38 @@ begin
       DoneCnt := P.ImportedCount + P.SkippedCount;
       Pct := Round((DoneCnt * 100.0) / P.TotalFiles);
       if Pct > 100 then Pct := 100;
-      FImportTitleStatus := Format('Importing %d%%', [Pct]);
-      FLblImportStatus.Caption := Format('Importing %d%% (%d / %d): %s',
-        [Pct, DoneCnt, P.TotalFiles, P.CurrentFile]);
+      FImportTitleStatus := Format('Importing %d%%%s', [Pct, QSuffix]);
+      FLblImportStatus.Caption := Format('Importing %d%% (%d / %d)%s: %s',
+        [Pct, DoneCnt, P.TotalFiles, QSuffix, P.CurrentFile]);
     end
     else
     begin
-      FImportTitleStatus := 'Scanning...';
-      FLblImportStatus.Caption := Format('%s (%d files found)',
-        [P.StatusText, P.TotalFiles]);
+      FImportTitleStatus := 'Scanning...' + QSuffix;
+      FLblImportStatus.Caption := Format('%s (%d files found)%s',
+        [P.StatusText, P.TotalFiles, QSuffix]);
     end;
     UpdateWindowTitle;
     Exit;
   end;
 
-  FImportTimer.Enabled := False;
   FImportWorker.WaitFor;
   FreeAndNil(FImportWorker);
 
+  RefreshFacetsAndCount;
+  RefreshBrowser;
+  FLastLiveRefreshTick := GetTickCount64;
+
+  // Immediately start next queued import batch if any
+  if StartNextQueuedImport then
+    Exit;
+
+  FImportTimer.Enabled := False;
   FImportTitleStatus := '';
   UpdateWindowTitle;
 
   FBtnResyncAll.Caption := 'Resync All';
   FBtnResyncAll.Enabled := True;
   FLblImportStatus.Caption := P.StatusText;
-
-  RefreshFacetsAndCount;
-  RefreshBrowser;
 end;
 
 procedure TMainForm.DoDeferredImport(Data: PtrInt);
@@ -1832,11 +1915,6 @@ var
   VParent, StopRoot: string;
 begin
   if (not FHasContextNode) or (FContextKind <> nkFolder) then Exit;
-  if FImportWorker <> nil then
-  begin
-    FLblImportStatus.Caption := 'An import or resync is already running in the background...';
-    Exit;
-  end;
 
   VParent := '';
   if FContextFolder.ParentId > 0 then
